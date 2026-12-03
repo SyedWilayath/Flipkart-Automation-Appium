@@ -50,6 +50,7 @@ public class DriverFactory {
         }
         
         options.setNoReset(Boolean.parseBoolean(props.getProperty("app.noReset", "true")));
+        options.setCapability("appium:forceAppLaunch", true);
 
         // Emulator specific options
         if (Boolean.parseBoolean(props.getProperty("emulator", "false"))) {
@@ -79,13 +80,18 @@ public class DriverFactory {
         if (driver != null) {
             logger.info("Quitting AndroidDriver");
             try {
-                driver.terminateApp(props.getProperty("app.package", "com.imdb.mobile"));
+                driver.terminateApp(props.getProperty("app.package", "com.flipkart.android"));
                 logger.info("App terminated");
             } catch (Exception e) {
                 logger.warn("Could not terminate app before quit", e);
             }
-            driver.quit();
-            driver = null;
+            try {
+                driver.quit();
+            } catch (Exception e) {
+                logger.warn("Could not quit driver cleanly", e);
+            } finally {
+                driver = null;
+            }
         }
     }
 }

@@ -1,4 +1,4 @@
-# IMDb Mobile Automation Framework
+# Flipkart Mobile Automation Framework
 
 A production‑ready mobile automation framework built with **Java 17**, **Appium 2.x**, **TestNG**, **Maven**, **Page Object Model (POM)**, **Extent Reports**, and **Log4j2**.
 
@@ -25,14 +25,12 @@ src/test/java
  │    └── DriverFactory.java
  ├── pages
  │    ├── HomePage.java
- │    ├── SearchPage.java
- │    ├── MovieDetailsPage.java
- │    ├── SignInPage.java
- │    └── TopChartsPage.java
+ │    ├── AccountPage.java
+ │    └── SearchPage.java
  ├── tests
- │    ├── Scenario1_SignInToIMDb.java
- │    ├── Scenario2_VerifyTop10Movie.java
- │    └── Scenario3_CompareMovieRatings.java
+ │    ├── Scenario1_FlipkartBooks.java
+ │    ├── Scenario2_FlipkartClothing.java
+ │    └── Scenario3_FlipkartAddAddress.java
  ├── utils
  │    ├── ConfigReader.java
  │    ├── WaitUtils.java
@@ -63,7 +61,7 @@ pom.xml                  // Maven build descriptor
 
 ## Setup
 1. **Clone the repository** (or copy the generated folder to your workspace).
-2. **Open a terminal** at `d:\Appium Mobile`.
+2. **Open a terminal** in the project root directory.
 3. **Install Maven dependencies**
    ```bash
    mvn clean compile
@@ -89,7 +87,7 @@ The `testng.xml` suite runs the three scenarios in parallel (2 threads). Adjust 
 ---
 
 ## Test Reports
-- **Location:** `reports/ExtentReport.html`
+- **Location:** `reports/FlipkartExtentReport.html`
 - The report contains:
   - Test name & description
   - Step‑by‑step logs (captured via `test.log(Status.INFO, ...)`)

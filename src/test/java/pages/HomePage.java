@@ -1,182 +1,216 @@
 package pages;
 
-import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
+import io.appium.java_client.AppiumBy;
 import io.appium.java_client.pagefactory.AppiumFieldDecorator;
-import org.openqa.selenium.By;
-import org.openqa.selenium.Dimension;
+import org.openqa.selenium.support.PageFactory;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import com.google.common.collect.ImmutableMap;
+
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.Rectangle;
 import org.openqa.selenium.WebElement;
-import org.openqa.selenium.support.FindBy;
-import org.openqa.selenium.support.PageFactory;
-import utils.WaitUtils;
-
-import java.util.HashMap;
+import org.openqa.selenium.interactions.PointerInput;
+import org.openqa.selenium.interactions.Sequence;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
+import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 public class HomePage {
+
+    private static final Logger logger = LogManager.getLogger(HomePage.class);
     private AndroidDriver driver;
-
-    @FindBy(id = "com.imdb.mobile:id/home_search_button")
-    private WebElement searchButton;
-
-    @FindBy(xpath = "//android.widget.FrameLayout[@content-desc='Profile'] | //*[@content-desc='Profile']")
-    private WebElement profileTab;
-
-    @FindBy(xpath = "//android.widget.TextView[@resource-id='com.imdb.mobile:id/header' and @text='Top 10 on IMDb this week'] | //*[@text='Top 10 on IMDb this week']")
-    private WebElement top10ThisWeekHeader;
-
-    @FindBy(xpath = "//*[@content-desc='See all Top 10 on IMDb this week']")
-    private WebElement seeAllTop10Button;
 
     public HomePage(AndroidDriver driver) {
         this.driver = driver;
-        PageFactory.initElements(new AppiumFieldDecorator(driver), this);
+        PageFactory.initElements(new AppiumFieldDecorator(driver, Duration.ofSeconds(10)), this);
     }
 
-    public void openProfile() {
+    public boolean isHomeScreenLoaded() {
+        logger.info("Checking if Flipkart home screen is loaded...");
         try {
-            WaitUtils.waitForClickable(driver, profileTab).click();
+            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(25));
+            return Boolean.TRUE.equals(wait.until(ExpectedConditions.or(
+                    ExpectedConditions.visibilityOfElementLocated(AppiumBy.accessibilityId("Categories")),
+                    ExpectedConditions.visibilityOfElementLocated(
+                            AppiumBy.xpath("//*[@text='Search' or contains(@text, 'Search for')]")))));
         } catch (Exception e) {
-            driver.findElement(AppiumBy.accessibilityId("Profile")).click();
+            logger.warn("Home screen did not load within timeout: " + e.getMessage());
+            return false;
         }
     }
 
-    public void openSearch() {
-        WaitUtils.waitForClickable(driver, searchButton).click();
+    public void clickCategoriesTab() {
+        logger.info("Attempting to click Categories tab...");
+
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(2));
+        WebElement categoriesBtn = wait.until(
+                ExpectedConditions.elementToBeClickable(
+                        AppiumBy.accessibilityId("Categories")));
+
+        categoriesBtn.click();
+
     }
 
-    public void openTopCharts() {
-        openTop10ThisWeek();
+    public void scrollLeftCategoryPanel() {
+
+        int x = 130; // center of left panel (0-267)
+        int startY = 1900;
+        int endY = 700;
+
+        PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
+
+        Sequence swipe = new Sequence(finger, 1);
+
+        swipe.addAction(
+                finger.createPointerMove(
+                        Duration.ZERO,
+                        PointerInput.Origin.viewport(),
+                        x,
+                        startY));
+
+        swipe.addAction(
+                finger.createPointerDown(
+                        PointerInput.MouseButton.LEFT.asArg()));
+
+        swipe.addAction(
+                finger.createPointerMove(
+                        Duration.ofMillis(800),
+                        PointerInput.Origin.viewport(),
+                        x,
+                        endY));
+
+        swipe.addAction(
+                finger.createPointerUp(
+                        PointerInput.MouseButton.LEFT.asArg()));
+
+        driver.perform(List.of(swipe));
     }
 
-    public void openTop10ThisWeek() {
-        By seeAllButtonXpath = AppiumBy.xpath(
-            "//*[@content-desc='See all Top 10 on IMDb this week']");
+    public void clickCategory(String category) {
 
-        // 1) Bring the "See all" button onto the screen with a scroll-down loop.
-        //    UiScrollable alone can silently fail when the element is far off-screen,
-        //    so we scroll incrementally until the button is actually visible.
-        boolean visible = false;
         for (int i = 0; i < 10; i++) {
-            try {
-                if (driver.findElements(seeAllButtonXpath).size() > 0
-                    && driver.findElement(seeAllButtonXpath).isDisplayed()) {
-                    visible = true;
-                    break;
-                }
-            } catch (Exception ignored) { }
 
-            if (visible) {
-                break;
+            List<WebElement> elements = driver.findElements(AppiumBy.accessibilityId(category));
+
+            if (!elements.isEmpty()) {
+                elements.get(0).click();
+                return;
             }
 
-            // Not visible – scroll down to bring the button into view
-            try {
-                driver.findElement(AppiumBy.androidUIAutomator(
-                    "new UiScrollable(new UiSelector().scrollable(true)).scrollForward(0.3)"
-                ));
-            } catch (Exception ignored) {
-                try {
-                    driver.executeScript("mobile: scrollGesture", Map.of(
-                        "left", 50, "top", 600, "width", 500, "height", 1000,
-                        "direction", "down", "percent", 0.5
-                    ));
-                } catch (Exception breakOnFail) {
-                    break; // nothing left to scroll
-                }
-            }
-            try { Thread.sleep(500); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+            scrollLeftCategoryPanel();
         }
 
-        // 2) Now wait for visibility with a fresh lookup
-        WaitUtils.waitForVisibility(driver, seeAllTop10Button);
-
-        // 3) If the button is tucked behind the bottom navigation bar, scroll it up into a safe zone
-        liftButtonOutOfNavBar();
-
-        // 3) Tap at the exact center of the button (fresh rect) to avoid overlapping elements
-        tapAtElementCenter(seeAllTop10Button);
+        throw new NoSuchElementException(category);
     }
 
-    /**
-     * Scrolls the list a little so the "See all" button is no longer sitting
-     * behind the bottom navigation bar (where the Profile tab lives).
-     * This prevents the center tap from falling through to Profile.
-     */
-    private void liftButtonOutOfNavBar() {
-        int screenH = getScreenHeight();
-        // Treat the bottom ~18% of the screen as the navigation-bar danger zone
-        int dangerZoneY = (int) (screenH * 0.82);
+    public void scrollRightCategoryPanel() {
+        int x = 675; // center of right panel (270-1080)
+        int startY = 1900;
+        int endY = 700;
 
-        int guard = 0;
-        while (guard++ < 10) {
-            Rectangle rect = seeAllTop10Button.getRect();
-            int centerY = rect.getY() + rect.getHeight() / 2;
-            if (centerY < dangerZoneY) {
-                break; // button is clear of the nav bar
-            }
+        PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
+        Sequence swipe = new Sequence(finger, 1);
 
-            // Scroll forward (content moves up) by a third of a page to lift the button
-            boolean scrolled = false;
-            try {
-                driver.findElement(AppiumBy.androidUIAutomator(
-                    "new UiScrollable(new UiSelector().scrollable(true)).scrollForward(0.3)"
-                ));
-                scrolled = true;
-            } catch (Exception e) {
-                try {
-                    driver.executeScript("mobile: scrollGesture", Map.of(
-                        "left", 50, "top", 600, "width", 500, "height", 1000,
-                        "direction", "down", "percent", 0.5
-                    ));
-                    scrolled = true;
-                } catch (Exception ignored) {
-                }
-            }
+        swipe.addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.viewport(), x, startY));
+        swipe.addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()));
+        swipe.addAction(finger.createPointerMove(Duration.ofMillis(800), PointerInput.Origin.viewport(), x, endY));
+        swipe.addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()));
 
-            if (!scrolled) {
-                break; // nothing left to scroll
-            }
+        driver.perform(List.of(swipe));
+    }
 
-            // Small settle so the new position is stable
-            try {
-                Thread.sleep(300);
-            } catch (InterruptedException ignored) {
-                Thread.currentThread().interrupt();
+    public void scrollToCategoryOption(String option) {
+        logger.info("Scrolling to category option: " + option);
+        for (int i = 0; i < 10; i++) {
+            List<WebElement> elements = driver.findElements(AppiumBy.accessibilityId(option));
+            if (!elements.isEmpty()) {
+                return;
             }
+            scrollRightCategoryPanel();
         }
+        throw new NoSuchElementException(option);
     }
 
-    /**
-     * Taps at the exact center of the element using mobile: clickGesture,
-     * which bypasses overlapping sibling elements.
-     */
-    private void tapAtElementCenter(WebElement element) {
-        Rectangle rect = element.getRect();
-        int centerX = rect.getX() + rect.getWidth() / 2;
-        int centerY = rect.getY() + rect.getHeight() / 2;
+    public void clickCategoryOption(String category) {
 
-        Map<String, Object> params = new HashMap<>();
-        params.put("x", centerX);
-        params.put("y", centerY);
-        driver.executeScript("mobile: clickGesture", params);
+        logger.info("Attempting to click category" + category);
+
+        driver.findElement(
+                AppiumBy.accessibilityId(category))
+                .click();
     }
 
-    /**
-     * Best-effort screen height; falls back to a typical 1080x2400 device.
-     */
-    private int getScreenHeight() {
+    public void clickFirstAvailableItem() {
+        logger.info("Attempting to click the first available item...");
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebElement firstItem = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                AppiumBy.xpath("(//android.widget.ImageView[@package='com.flipkart.android'])[1]")));
+        firstItem.click();
+        logger.info("Clicked the first available item");
+    }
+
+    public void clickBottomActionBar() {
+        logger.info("Attempting to click bottom action bar...");
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebElement actionBar = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                AppiumBy.xpath("//android.view.ViewGroup[@bounds='[0,2213][1080,2364]']")));
+        actionBar.click();
+        logger.info("Clicked bottom action bar");
+    }
+
+    public void clickCartButton() {
+        logger.info("Attempting to click Cart button...");
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebElement cartBtn = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                AppiumBy.xpath("//android.widget.TextView[@text='Cart']")));
+        cartBtn.click();
+        logger.info("Clicked Cart button");
+    }
+
+    public boolean isAddressDisplayed(String expectedAddress) {
+        logger.info("Validating delivery address: " + expectedAddress);
         try {
-            var size = driver.executeScript("mobile: viewportRect");
-            if (size instanceof java.util.Map) {
-                var h = ((java.util.Map<?, ?>) size).get("height");
-                if (h instanceof Number) {
-                    return ((Number) h).intValue();
-                }
-            }
-        } catch (Exception ignored) {
+            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(25));
+            WebElement addressEl = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                    AppiumBy.xpath("//android.widget.TextView[@text=\"" + expectedAddress + "\"]")));
+            return addressEl.isDisplayed();
+        } catch (Exception e) {
+            logger.warn("Expected address not found: " + e.getMessage());
+            return false;
         }
-        return 2400;
     }
+
+    public void clickBuyNowButton() {
+        logger.info("Attempting to click Buy at button...");
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebElement buyBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                AppiumBy.xpath("//android.view.ViewGroup[contains(@content-desc, 'B, u, y')]")));
+        buyBtn.click();
+        logger.info("Clicked Buy at button");
+    }
+
+    public void selectSize(String size) {
+        logger.info("Attempting to select size: " + size);
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebElement sizeBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                AppiumBy.xpath("//android.view.ViewGroup[starts-with(@content-desc, '" + size + ",')]")));
+        sizeBtn.click();
+        logger.info("Selected size: " + size);
+    }
+
+    public void clickContinueButton() {
+        logger.info("Attempting to click Continue button...");
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebElement continueBtn = wait.until(ExpectedConditions.elementToBeClickable(
+                AppiumBy.accessibilityId("Continue")));
+        continueBtn.click();
+        logger.info("Clicked Continue button");
+    }
+
 }
